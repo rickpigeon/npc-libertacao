@@ -411,6 +411,8 @@
 .npc-libertacao .nl-row-leal .nl-pips i.is-on { border-color: var(--nl-leal); background: var(--nl-leal); }
 .npc-libertacao .nl-row-intimo .nl-pips i.is-on { border-color: var(--nl-intimo); background: var(--nl-intimo); }
 .npc-libertacao .nl-aff .nl-hint { display: inline; margin: 0; }
+.npc-libertacao .nl-aff-tier { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.3rem; }
+.npc-libertacao .nl-aff .nl-replay { color: var(--nl-accent); }
 
 /* GM notes */
 .npc-libertacao .nl-notes { background: #ece3f1; border-color: #c6b2d4; }

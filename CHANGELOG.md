@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0
+
+- Animação de tinta quando a afinidade sobe: pincelada e respingos, a carta com o retrato e o local do
+  morador, o nome, o personagem, o nível, os PA carimbados (o número antigo é derrubado), a fileira de 7
+  pontos e, quando o nível sobe, "Novo benefício!" com o texto (para os jogadores, só se já foi revelado).
+- Marcar a Última Demanda com 7 PA mostra a animação do Íntimo ("Última Demanda cumprida!").
+- Cliques seguidos viram uma animação só (de 2 para 5, não três). Shift + clique muda sem animação.
+- Botão para repetir a animação na coluna Nível (Shift: só para o mestre).
+- Configurações novas: quem vê a animação (todos, só o dono do personagem ou ninguém) e, por navegador,
+  com som, sem som ou desligada. Moradores ocultos nunca aparecem para os jogadores.
+- Som curto sintetizado (sem arquivos), no volume de interface do Foundry.
+- API: `rankUp(idDoMorador, idDoPersonagem, { local })` e `closeRankUp()`.
+- Fonte Bangers (SIL OFL 1.1) incluída em `fonts/`.
+
 ## 1.0.0
 
 - Primeira versão.

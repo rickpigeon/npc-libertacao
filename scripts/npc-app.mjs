@@ -12,6 +12,7 @@ import {
 } from "./store.mjs";
 import { announcePa, announceReveal } from "./chat.mjs";
 import { guardActions, reportError } from "./errors.mjs";
+import { noteAffinityChange, replayRankUp } from "./rankup.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const APP_ID = `${MODULE_ID}-lista`;
@@ -38,6 +39,7 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
       paDown: NpcApp.#onPaDown,
       toggleUd: NpcApp.#onToggleUd,
       toggleAtivo: NpcApp.#onToggleAtivo,
+      replay: NpcApp.#onReplay,
       edit: NpcApp.#onEdit,
       newNpc: NpcApp.#onNewNpc,
       remove: NpcApp.#onRemove,
@@ -157,6 +159,7 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
         pips: Array.from({ length: PA_MAX }, (_, k) => ({ on: k < a.pa })),
         canUp: a.pa < PA_MAX,
         canDown: a.pa > 0,
+        canReplay: a.pa > 0,
         waitingUd: a.pa >= PA_MAX && !a.ud
       };
     });
@@ -306,12 +309,14 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( shown ) await announceReveal(npc, "morador");
   }
 
-  async #changePa(target, delta) {
+  /** quiet: no rank-up animation for this change (Shift + click). */
+  async #changePa(target, delta, quiet = false) {
     const pid = target.closest("[data-player-id]")?.dataset.playerId;
     const npc = getNpc(this.ui.selected);
     if ( !pid || !npc ) return;
     const cur = affinityOf(getAffinity(), npc.id, pid);
     const next = await setAffinity(npc.id, pid, { pa: cur.pa + delta });
+    if ( delta > 0 && !quiet ) noteAffinityChange(npc.id, pid, cur);
     const player = getPlayers().find(p => p.id === pid);
     const tier = tierOf(next.pa, next.ud);
     if ( next.pa !== cur.pa ) await announcePa(npc, player?.name ?? "?", next.pa, tier ? TIERS[tier].label : "");
@@ -319,7 +324,7 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onPaUp(event, target) {
     NpcApp.#gm();
-    await this.#changePa(target, 1);
+    await this.#changePa(target, 1, event.shiftKey);
   }
 
   static async #onPaDown(event, target) {
@@ -332,6 +337,16 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const pid = target.closest("[data-player-id]")?.dataset.playerId;
     const cur = affinityOf(getAffinity(), this.ui.selected, pid);
     await setAffinity(this.ui.selected, pid, { ud: !cur.ud });
+    /* with 7 PA, the Última Demanda done is the step up to Íntimo */
+    if ( !cur.ud && !event.shiftKey ) noteAffinityChange(this.ui.selected, pid, cur);
+  }
+
+  /** Play the rank-up again for the table (Shift: only on this screen). */
+  static async #onReplay(event, target) {
+    NpcApp.#gm();
+    const pid = target.closest("[data-player-id]")?.dataset.playerId;
+    if ( !pid || !this.ui.selected ) return;
+    replayRankUp(this.ui.selected, pid, { local: event.shiftKey });
   }
 
   static async #onToggleAtivo(event, target) {

@@ -30,6 +30,26 @@ export function registerSettings(onChange) {
     hint: "Quando o mestre muda os PA de alguém, sai uma mensagem no chat.",
     scope: "world", config: true, type: Boolean, default: false
   });
+  game.settings.register(MODULE_ID, "animacao", {
+    name: "Animação ao subir a afinidade",
+    hint: "Quando o mestre sobe os PA de um personagem com um morador (ou a Última Demanda completa o Íntimo), uma animação de tinta mostra o morador, os PA e o benefício novo. Moradores ocultos nunca aparecem para os jogadores. Com \"Jogadores veem a afinidade de todos\" desligado, cada jogador só vê a do próprio personagem.",
+    scope: "world", config: true, type: String, default: "todos",
+    choices: {
+      todos: "Todos veem",
+      dono: "Só o jogador do personagem (e o mestre)",
+      off: "Desligada"
+    }
+  });
+  game.settings.register(MODULE_ID, "animacaoTela", {
+    name: "Animação de afinidade nesta tela",
+    hint: "Vale só para este navegador. O som segue o volume de interface do Foundry.",
+    scope: "client", config: true, type: String, default: "som",
+    choices: {
+      som: "Mostrar com som",
+      mudo: "Mostrar sem som",
+      off: "Não mostrar"
+    }
+  });
 }
 
 export const setting = (key, fallback) => {

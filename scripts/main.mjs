@@ -10,6 +10,7 @@ import { getAffinity, getNpcs, getPlayers, registerSettings } from "./store.mjs"
 import { NpcApp } from "./npc-app.mjs";
 import { listenSocket, showToAll } from "./broadcast.mjs";
 import { watchUncaught } from "./errors.mjs";
+import { closeRankUp, preloadFont, replayRankUp } from "./rankup.mjs";
 
 /* Several settings can change in one save: redraw the open windows once. */
 let refreshTimer = null;
@@ -34,6 +35,7 @@ Hooks.once("init", () => {
 
 Hooks.once("ready", () => {
   listenSocket();
+  preloadFont();
   const module = game.modules.get(MODULE_ID);
   if ( module ) {
     module.api = {
@@ -46,7 +48,14 @@ Hooks.once("ready", () => {
       /** Copies of the tracked player characters. */
       players: () => getPlayers(),
       /** Copy of the affinity map { npcId: { playerId: { pa, ud, ativo } } }. */
-      affinity: () => getAffinity()
+      affinity: () => getAffinity(),
+      /**
+       * GM: play the affinity animation of a resident and a character with the current PA
+       * (as if it had just gone up). `local: true` shows it only on this screen.
+       */
+      rankUp: (npcId, playerId, { local = false } = {}) => replayRankUp(npcId, playerId, { local }),
+      /** Close the affinity animation on this screen. */
+      closeRankUp: () => closeRankUp({ all: true })
     };
   }
 });

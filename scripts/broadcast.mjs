@@ -1,10 +1,12 @@
 /**
- * NPC Libertação: "Mostrar a todos" opens the list (focused on one resident) on every screen.
- * Message on `module.npc-libertacao`: { type: "open", focus, from }. Only GM messages are obeyed.
+ * NPC Libertação: messages on `module.npc-libertacao`. Only GM messages are obeyed.
+ *   { type: "open", focus, from }     "Mostrar a todos": open the list (focused on one resident)
+ *   { type: "rankup", ..., from }     the affinity rank-up screen (see rankup.mjs)
  */
 import { MODULE_TITLE, SOCKET } from "./constants.mjs";
 import { reportError } from "./errors.mjs";
 import { NpcApp } from "./npc-app.mjs";
+import { receiveRankUp } from "./rankup.mjs";
 
 export function showToAll(focus = null) {
   if ( !game.user.isGM ) return;
@@ -15,8 +17,9 @@ export function showToAll(focus = null) {
 export function listenSocket() {
   game.socket.on(SOCKET, data => {
     try {
-      if ( data?.type !== "open" || !game.users.get(data.from)?.isGM ) return;
-      NpcApp.open({ focus: typeof data.focus === "string" ? data.focus : null });
+      if ( !game.users.get(data?.from)?.isGM ) return;
+      if ( data.type === "open" ) NpcApp.open({ focus: typeof data.focus === "string" ? data.focus : null });
+      else if ( data.type === "rankup" ) receiveRankUp(data);
     } catch ( err ) {
       reportError(err, "socket");
     }

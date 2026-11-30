@@ -126,9 +126,9 @@
                 {{#unless @root.asPlayer}}<button type="button" class="nl-mini" data-action="paDown" {{#unless canDown}}disabled{{/unless}} title="−1 PA"><i class="fa-solid fa-minus"></i></button>{{/unless}}
                 <span class="nl-pips" title="{{pa}} de 7">{{#each pips}}<i class="{{#if on}}is-on{{/if}}"></i>{{/each}}</span>
                 <strong>{{pa}}</strong>
-                {{#unless @root.asPlayer}}<button type="button" class="nl-mini" data-action="paUp" {{#unless canUp}}disabled{{/unless}} title="+1 PA"><i class="fa-solid fa-plus"></i></button>{{/unless}}
+                {{#unless @root.asPlayer}}<button type="button" class="nl-mini" data-action="paUp" {{#unless canUp}}disabled{{/unless}} title="+1 PA (com Shift: sem a animação)"><i class="fa-solid fa-plus"></i></button>{{/unless}}
               </td>
-              <td>{{tier}}{{#if waitingUd}} <small class="nl-hint">(falta a Última Demanda)</small>{{/if}}</td>
+              <td><span class="nl-aff-tier">{{tier}}{{#if waitingUd}} <small class="nl-hint">(falta a Última Demanda)</small>{{/if}}{{#unless @root.asPlayer}}{{#if canReplay}}<button type="button" class="nl-mini nl-replay" data-action="replay" title="Repetir a animação de afinidade para a mesa (com Shift: só para você)"><i class="fa-solid fa-wand-magic-sparkles"></i></button>{{/if}}{{/unless}}</span></td>
               <td>{{#if @root.asPlayer}}{{#if ud}}<i class="fa-solid fa-check"></i>{{/if}}{{else}}<button type="button" class="nl-mini {{#if ud}}is-on{{/if}}" data-action="toggleUd" title="Última Demanda cumprida"><i class="{{#if ud}}fa-solid fa-square-check{{else}}fa-regular fa-square{{/if}}"></i></button>{{/if}}</td>
               <td>{{#if @root.asPlayer}}{{#if ativo}}<i class="fa-solid fa-star nl-star"></i>{{/if}}{{else}}<button type="button" class="nl-mini {{#if ativo}}is-on nl-star{{/if}}" data-action="toggleAtivo" title="Este é o morador cujos benefícios o personagem usa agora"><i class="fa-{{#if ativo}}solid{{else}}regular{{/if}} fa-star"></i></button>{{/if}}</td>
             </tr>
