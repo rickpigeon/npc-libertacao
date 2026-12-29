@@ -1,8 +1,3 @@
-/**
- * NPC Libertação: messages on `module.npc-libertacao`. Only GM messages are obeyed.
- *   { type: "open", focus, from }     "Mostrar a todos": open the list (focused on one resident)
- *   { type: "rankup", ..., from }     the affinity rank-up screen (see rankup.mjs)
- */
 import { MODULE_TITLE, SOCKET } from "./constants.mjs";
 import { reportError } from "./errors.mjs";
 import { NpcApp } from "./npc-app.mjs";
@@ -14,10 +9,12 @@ export function showToAll(focus = null) {
   ui.notifications.info(`${MODULE_TITLE}: lista aberta para todos os jogadores.`);
 }
 
+const isFromGM = (data, senderId) => !!(game.users.get(senderId) ?? game.users.get(data?.from))?.isGM;
+
 export function listenSocket() {
-  game.socket.on(SOCKET, data => {
+  game.socket.on(SOCKET, (data, senderId) => {
     try {
-      if ( !game.users.get(data?.from)?.isGM ) return;
+      if ( !isFromGM(data, senderId) ) return;
       if ( data.type === "open" ) NpcApp.open({ focus: typeof data.focus === "string" ? data.focus : null });
       else if ( data.type === "rankup" ) receiveRankUp(data);
     } catch ( err ) {

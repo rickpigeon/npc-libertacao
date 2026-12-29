@@ -1,14 +1,13 @@
-/**
- * NPC Libertação: storage. Three world settings (only GMs write them, every client reads them):
- *   moradores  { list: [npc] }                         the residents, with what is revealed
- *   afinidade  { map: { npcId: { playerId: { pa, ud, ativo } } } }
- *   jogadores  { list: [{ id, name, userId }] }        the player characters the GM tracks
- * An empty `moradores` means "the book's list as it starts" (so players see it before the GM saves).
- * Note: world settings reach every client, so a player who digs in the browser console could read
- * hidden entries. The window never shows them to players.
- */
 import { MODULE_ID } from "./constants.mjs";
 import { BOOK_NPCS, PA_MAX, TIERS } from "./data.mjs";
+
+let writes = Promise.resolve();
+
+function enqueue(fn) {
+  const job = writes.then(fn);
+  writes = job.catch(() => {});
+  return job;
+}
 
 export function registerSettings(onChange) {
   const changed = () => onChange?.();
@@ -60,21 +59,19 @@ export const setting = (key, fallback) => {
   }
 };
 
-/* -------------------------------------------- */
-/*  Residents                                   */
-/* -------------------------------------------- */
-
 const text = (v, max = 2000) => String(v ?? "").replace(/\r\n?/g, "\n").trim().slice(0, max);
 const bool = v => v === true || v === "true" || v === "on";
 const entry = (raw, max = 1500) => {
-  if ( raw && typeof raw === "object" ) return { t: text(raw.t, max), rev: bool(raw.rev) };
+  if ( raw && typeof raw === "object" ) {
+    const t = text(raw.t, max);
+    return { t, rev: !!t && bool(raw.rev) };
+  }
   return { t: text(raw, max), rev: false };
 };
 const list = (raw, max = 30) => (Array.isArray(raw) ? raw : []).map(x => entry(x, 200)).filter(x => x.t).slice(0, max);
 
 export const TIER_KEYS = Object.keys(TIERS);
 
-/** Coerce anything (stored data, the book entry, a form) into a resident. */
 export function normalizeNpc(raw = {}) {
   const out = {
     id: text(raw.id, 64) || foundry.utils.randomID(),
@@ -94,7 +91,6 @@ export function normalizeNpc(raw = {}) {
   return out;
 }
 
-/** A book resident as it starts: nothing about likes, demand or benefits revealed. */
 export function fromBook(b) {
   return normalizeNpc({ ...b, book: true, oculto: !!b.oculto });
 }
@@ -115,24 +111,21 @@ export function getNpc(id) {
   return getNpcs().find(n => n.id === id) ?? null;
 }
 
-export async function saveNpcs(npcs) {
+export async function changeNpcs(fn) {
   if ( !game.user.isGM ) throw new Error("Só o mestre muda os moradores.");
-  await game.settings.set(MODULE_ID, "moradores", { list: npcs.map(normalizeNpc) });
+  return enqueue(() => game.settings.set(MODULE_ID, "moradores", { list: fn(getNpcs()).map(normalizeNpc) }));
 }
 
-/** Change one resident with `fn(npc)` and save. Returns the changed copy. */
 export async function updateNpc(id, fn) {
-  const npcs = getNpcs();
-  const npc = npcs.find(n => n.id === id);
-  if ( !npc ) throw new Error("Esse morador não existe mais.");
-  fn(npc);
-  await saveNpcs(npcs);
+  let npc = null;
+  await changeNpcs(npcs => {
+    npc = npcs.find(n => n.id === id);
+    if ( !npc ) throw new Error("Esse morador não existe mais.");
+    fn(npc);
+    return npcs;
+  });
   return npc;
 }
-
-/* -------------------------------------------- */
-/*  Players and affinity                        */
-/* -------------------------------------------- */
 
 export function getPlayers() {
   const stored = setting("jogadores", { list: [] });
@@ -164,30 +157,33 @@ export function affinityOf(map, npcId, playerId) {
   return map[npcId]?.[playerId] ?? { pa: 0, ud: false, ativo: false };
 }
 
-/** Change one player's affinity with one resident. Only one active resident per player (p. 35). */
-export async function setAffinity(npcId, playerId, patch) {
+export async function changeAffinity(npcId, playerId, fn) {
   if ( !game.user.isGM ) throw new Error("Só o mestre muda a afinidade.");
-  const map = getAffinity();
-  const cur = { ...affinityOf(map, npcId, playerId), ...patch };
-  cur.pa = clampPa(cur.pa);
-  if ( patch.ativo ) {
-    for ( const rows of Object.values(map) ) if ( rows[playerId] ) rows[playerId].ativo = false;
-  }
-  map[npcId] = { ...(map[npcId] ?? {}), [playerId]: cur };
-  await game.settings.set(MODULE_ID, "afinidade", { map });
-  return cur;
+  return enqueue(async () => {
+    const map = getAffinity();
+    const before = { ...affinityOf(map, npcId, playerId) };
+    const patch = fn(before);
+    const after = { ...before, ...patch };
+    after.pa = clampPa(after.pa);
+    if ( patch.ativo ) {
+      for ( const rows of Object.values(map) ) if ( rows[playerId] ) rows[playerId].ativo = false;
+    }
+    map[npcId] = { ...(map[npcId] ?? {}), [playerId]: after };
+    await game.settings.set(MODULE_ID, "afinidade", { map });
+    return { before, after };
+  });
 }
 
-/** Forget every player's affinity with a resident that was deleted. */
 export async function dropAffinity(npcId) {
   if ( !game.user.isGM ) throw new Error("Só o mestre muda a afinidade.");
-  const map = getAffinity();
-  if ( !(npcId in map) ) return;
-  delete map[npcId];
-  await game.settings.set(MODULE_ID, "afinidade", { map });
+  return enqueue(async () => {
+    const map = getAffinity();
+    if ( !(npcId in map) ) return;
+    delete map[npcId];
+    await game.settings.set(MODULE_ID, "afinidade", { map });
+  });
 }
 
-/** "Cordial", "Leal", "Íntimo" or "" (Íntimo needs 7 PA and the Última Demanda, p. 35). */
 export function tierOf(pa, ud) {
   if ( pa >= PA_MAX && ud ) return "intimo";
   if ( pa >= 4 ) return "leal";

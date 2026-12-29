@@ -1,17 +1,12 @@
-/**
- * NPC Libertação: the residents window (everybody).
- * Players see the residents the GM shows, with name, picture, place and description, plus only the
- * likes, dislikes, Última Demanda and benefits the GM revealed, and the Affinity Points.
- * The GM sees everything, reveals item by item, hides whole residents and keeps the points.
- */
 import { MODULE_ID, MODULE_TITLE, TEMPLATES, colorFor, escapeHTML, fold, initials } from "./constants.mjs";
 import { PA_MAX, TIERS } from "./data.mjs";
 import {
-  TIER_KEYS, affinityOf, bookEntry, dropAffinity, fromBook, getAffinity, getNpc, getNpcs, getPlayers, saveNpcs, setAffinity, setting, tierOf,
+  TIER_KEYS, affinityOf, bookEntry, changeAffinity, changeNpcs, dropAffinity, fromBook, getAffinity, getNpc, getNpcs, getPlayers, setting, tierOf,
   updateNpc
 } from "./store.mjs";
 import { announcePa, announceReveal } from "./chat.mjs";
 import { guardActions, reportError } from "./errors.mjs";
+import { markFocus, restoreFocus } from "./dom.mjs";
 import { noteAffinityChange, replayRankUp } from "./rankup.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -21,12 +16,13 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
   constructor(options = {}) {
     super(options);
     this.ui = { selected: options.focus ?? null, q: "", local: "", playerView: false };
+    this.shown = null;
   }
 
   static DEFAULT_OPTIONS = {
     id: APP_ID,
     classes: ["npc-libertacao", "nl-app"],
-    window: { title: "NPCs de Candeh'ssa", icon: "fa-solid fa-users", resizable: true },
+    window: { title: "NPCs de Candeh'ssa", icon: "nl-ic nl-ic-users", resizable: true },
     position: { width: 1120, height: 780 },
     actions: guardActions({
       select: NpcApp.#onSelect,
@@ -52,7 +48,7 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
   };
 
   static PARTS = {
-    main: { template: `${TEMPLATES}/lista.hbs` }
+    main: { template: `${TEMPLATES}/lista.hbs`, scrollable: [".nl-list", ".nl-detail"] }
   };
 
   static open({ focus = null } = {}) {
@@ -77,9 +73,7 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return !game.user.isGM || this.ui.playerView;
   }
 
-  /** Players the current viewer may see the points of. */
   #visiblePlayers(players) {
-    /* the GM's "see as players" preview keeps every row: each player would see their own */
     if ( game.user.isGM || setting("verTodos", true) ) return players;
     return players.filter(p => p.userId && p.userId === game.user.id);
   }
@@ -114,6 +108,7 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
       };
     });
     const locais = [...new Set(npcs.map(n => n.local).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    if ( this.ui.local && !locais.includes(this.ui.local) ) this.ui.local = "";
     const sel = npcs.find(n => n.id === this.ui.selected) ?? null;
 
     Object.assign(context, {
@@ -154,7 +149,7 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
         pa: a.pa,
         ud: a.ud,
         ativo: a.ativo,
-        tier: tier ? TIERS[tier].label : "—",
+        tier: tier ? TIERS[tier].label : "Nenhum",
         tierKey: tier,
         pips: Array.from({ length: PA_MAX }, (_, k) => ({ on: k < a.pa })),
         canUp: a.pa < PA_MAX,
@@ -181,8 +176,19 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
     };
   }
 
+  _replaceHTML(result, content, options) {
+    const mark = markFocus(content);
+    super._replaceHTML(result, content, options);
+    restoreFocus(content, mark);
+  }
+
   async _onRender(context, options) {
     await super._onRender(context, options);
+    if ( this.ui.selected !== this.shown ) {
+      const detail = this.element.querySelector(".nl-detail");
+      if ( detail ) detail.scrollTop = 0;
+      this.shown = this.ui.selected;
+    }
     const q = this.element.querySelector("input[name=q]");
     q?.addEventListener("input", () => {
       this.ui.q = q.value;
@@ -194,7 +200,6 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#filter();
     });
     this.#filter();
-    /* drop an actor (or an image) on the portrait to use its picture */
     const portrait = this.element.querySelector(".nl-detail .nl-portrait");
     if ( portrait && game.user.isGM && !this.ui.playerView ) {
       portrait.addEventListener("dragover", e => e.preventDefault());
@@ -240,10 +245,6 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
   }
 
-  /* -------------------------------------------- */
-  /*  Actions                                     */
-  /* -------------------------------------------- */
-
   static #gm() {
     if ( !game.user.isGM ) throw new Error("Só o mestre faz isso.");
   }
@@ -253,7 +254,6 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.render();
   }
 
-  /** Reveal or hide one like / dislike. */
   static async #onToggleItem(event, target) {
     NpcApp.#gm();
     const kind = target.dataset.kind;
@@ -268,7 +268,6 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( revealed ) await announceReveal(npc, kind === "gostos" ? "gosto" : "desgosto", revealed);
   }
 
-  /** Reveal or hide the Última Demanda or one benefit tier. */
   static async #onToggleField(event, target) {
     NpcApp.#gm();
     const field = target.dataset.field;
@@ -309,13 +308,11 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( shown ) await announceReveal(npc, "morador");
   }
 
-  /** quiet: no rank-up animation for this change (Shift + click). */
   async #changePa(target, delta, quiet = false) {
     const pid = target.closest("[data-player-id]")?.dataset.playerId;
     const npc = getNpc(this.ui.selected);
     if ( !pid || !npc ) return;
-    const cur = affinityOf(getAffinity(), npc.id, pid);
-    const next = await setAffinity(npc.id, pid, { pa: cur.pa + delta });
+    const { before: cur, after: next } = await changeAffinity(npc.id, pid, now => ({ pa: now.pa + delta }));
     if ( delta > 0 && !quiet ) noteAffinityChange(npc.id, pid, cur);
     const player = getPlayers().find(p => p.id === pid);
     const tier = tierOf(next.pa, next.ud);
@@ -335,13 +332,12 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onToggleUd(event, target) {
     NpcApp.#gm();
     const pid = target.closest("[data-player-id]")?.dataset.playerId;
-    const cur = affinityOf(getAffinity(), this.ui.selected, pid);
-    await setAffinity(this.ui.selected, pid, { ud: !cur.ud });
-    /* with 7 PA, the Última Demanda done is the step up to Íntimo */
-    if ( !cur.ud && !event.shiftKey ) noteAffinityChange(this.ui.selected, pid, cur);
+    const npcId = this.ui.selected;
+    const quiet = event.shiftKey;
+    const { before } = await changeAffinity(npcId, pid, now => ({ ud: !now.ud }));
+    if ( !before.ud && !quiet ) noteAffinityChange(npcId, pid, before);
   }
 
-  /** Play the rank-up again for the table (Shift: only on this screen). */
   static async #onReplay(event, target) {
     NpcApp.#gm();
     const pid = target.closest("[data-player-id]")?.dataset.playerId;
@@ -352,8 +348,7 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onToggleAtivo(event, target) {
     NpcApp.#gm();
     const pid = target.closest("[data-player-id]")?.dataset.playerId;
-    const cur = affinityOf(getAffinity(), this.ui.selected, pid);
-    await setAffinity(this.ui.selected, pid, { ativo: !cur.ativo });
+    await changeAffinity(this.ui.selected, pid, now => ({ ativo: !now.ativo }));
   }
 
   static async #onEdit() {
@@ -380,7 +375,7 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     if ( !ok ) return;
     this.ui.selected = null;
-    await saveNpcs(getNpcs().filter(n => n.id !== npc.id));
+    await changeNpcs(npcs => npcs.filter(n => n.id !== npc.id));
     await dropAffinity(npc.id);
   }
 
@@ -396,7 +391,7 @@ export class NpcApp extends HandlebarsApplicationMixin(ApplicationV2) {
       modal: true
     });
     if ( !ok ) return;
-    await saveNpcs(getNpcs().map(n => (n.id === npc.id ? { ...fromBook(b), img: n.img, oculto: n.oculto } : n)));
+    await changeNpcs(npcs => npcs.map(n => (n.id === npc.id ? { ...fromBook(b), img: n.img, oculto: n.oculto } : n)));
   }
 
   static async #onPlayers() {

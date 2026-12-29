@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- Revelar algo ou mudar os PA de um morador oculto não manda mais o nome dele no chat.
+- Cliques rápidos em + e − não perdem mais pontos.
+- "Revelar tudo" não marca mais como revelado um texto que ainda está vazio, e um texto trocado no editor volta a ficar escondido.
+- Salvar o editor muda só os campos que você alterou: o que foi revelado com a janela aberta continua revelado.
+- A lista guarda a posição da rolagem, e o detalhe volta ao topo quando você troca de morador.
+- Ícones novos, coluna "Ativo", textos pequenos mais legíveis, foco visível e respeito a "reduzir movimento".
+
 ## 1.1.0
 
 - Animação de tinta quando a afinidade sobe: pincelada e respingos, a carta com o retrato e o local do

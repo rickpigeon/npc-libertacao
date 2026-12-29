@@ -1,7 +1,3 @@
-/**
- * NPC Libertação: the player characters the GM tracks affinity for. Linking a character to a
- * Foundry user lets the "only my own points" mode know whose row is whose.
- */
 import { MODULE_ID, TEMPLATES } from "./constants.mjs";
 import { getPlayers, savePlayers } from "./store.mjs";
 import { guardActions } from "./errors.mjs";
@@ -19,7 +15,7 @@ export class PlayersApp extends HandlebarsApplicationMixin(ApplicationV2) {
     id: APP_ID,
     classes: ["npc-libertacao", "nl-players-app"],
     tag: "form",
-    window: { title: "Jogadores e personagens", icon: "fa-solid fa-user-group", resizable: true },
+    window: { title: "Jogadores e personagens", icon: "nl-ic nl-ic-user-group", resizable: true },
     position: { width: 520, height: "auto" },
     form: { handler: PlayersApp.#onSubmit, submitOnChange: false, closeOnSubmit: true },
     actions: guardActions({ add: PlayersApp.#onAdd, removeRow: PlayersApp.#onRemoveRow, importUsers: PlayersApp.#onImport })
@@ -53,7 +49,6 @@ export class PlayersApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return this.element.tagName === "FORM" ? this.element : this.element.querySelector("form");
   }
 
-  /** Keep what was typed before re-rendering. */
   #collect() {
     const form = this.#form();
     this.rows = this.rows.map((r, i) => ({

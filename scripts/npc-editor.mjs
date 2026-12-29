@@ -1,10 +1,6 @@
-/**
- * NPC Libertação: resident editor (GM). Likes and dislikes are one per line; what was already
- * revealed stays revealed when the text of that line is kept.
- */
 import { MODULE_ID, MODULE_TITLE, TEMPLATES, colorFor, initials } from "./constants.mjs";
 import { LOCAIS, TIERS } from "./data.mjs";
-import { TIER_KEYS, getNpc, getNpcs, normalizeNpc, saveNpcs } from "./store.mjs";
+import { TIER_KEYS, changeNpcs, getNpc, normalizeNpc } from "./store.mjs";
 import { guardActions } from "./errors.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -15,11 +11,23 @@ function readForm(form) {
   return out;
 }
 
-/** Lines of a textarea -> items, keeping the "revealed" flag of lines that did not change. */
 function mergeLines(textValue, previous) {
   const old = new Map(previous.map(x => [x.t.trim().toLowerCase(), x.rev]));
   return String(textValue ?? "").split(/\r?\n/).map(s => s.trim()).filter(Boolean)
     .map(t => ({ t, rev: old.get(t.toLowerCase()) ?? false }));
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const texts = entries => entries.map(x => x.t);
+
+function applyEdits(current, base, edited) {
+  const out = { ...current };
+  for ( const key of ["nome", "img", "local", "pagina", "descricao", "notas", "oculto"] ) if ( edited[key] !== base[key] ) out[key] = edited[key];
+  for ( const key of ["gostos", "desgostos"] ) {
+    if ( !same(texts(edited[key]), texts(base[key])) ) out[key] = mergeLines(texts(edited[key]).join("\n"), current[key]);
+  }
+  for ( const key of ["demanda", ...TIER_KEYS] ) if ( edited[key].t !== base[key].t ) out[key] = { t: edited[key].t, rev: false };
+  return out;
 }
 
 export class NpcEditor extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -32,7 +40,7 @@ export class NpcEditor extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
     classes: ["npc-libertacao", "nl-editor-app"],
     tag: "form",
-    window: { icon: "fa-solid fa-user-pen", resizable: true },
+    window: { icon: "nl-ic nl-ic-user-pen", resizable: true },
     position: { width: 640, height: 780 },
     form: { handler: NpcEditor.#onSubmit, submitOnChange: false, closeOnSubmit: true },
     actions: guardActions({ browse: NpcEditor.#onBrowse })
@@ -92,7 +100,7 @@ export class NpcEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       callback: path => {
         input.value = path;
         const prev = this.element.querySelector(".nl-ed-portrait");
-        if ( prev ) prev.innerHTML = `<img src="${path}" alt="">`;
+        if ( prev ) prev.replaceChildren(Object.assign(document.createElement("img"), { src: path, alt: "" }));
       }
     });
     picker.render({ force: true });
@@ -110,16 +118,14 @@ export class NpcEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       descricao: v.descricao,
       gostos: mergeLines(v.gostos, d.gostos),
       desgostos: mergeLines(v.desgostos, d.desgostos),
-      demanda: { t: v.demanda, rev: d.demanda.rev },
+      demanda: { t: v.demanda },
       notas: v.notas,
       oculto: !!v.oculto,
-      ...Object.fromEntries(TIER_KEYS.map(k => [k, { t: v[k], rev: d[k].rev }]))
+      ...Object.fromEntries(TIER_KEYS.map(k => [k, { t: v[k] }]))
     });
-    const list = getNpcs();
-    const i = list.findIndex(n => n.id === npc.id);
-    if ( i >= 0 ) list[i] = npc;
-    else list.push(npc);
-    await saveNpcs(list);
+    await changeNpcs(npcs => (npcs.some(n => n.id === npc.id)
+      ? npcs.map(n => (n.id === npc.id ? applyEdits(n, d, npc) : n))
+      : [...npcs, npc]));
     const { NpcApp } = await import("./npc-app.mjs");
     NpcApp.open({ focus: npc.id });
   }

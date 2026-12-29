@@ -1,6 +1,3 @@
-/**
- * NPC Libertação: constants and small helpers. Labels are Portuguese (no lang files).
- */
 export const MODULE_ID = "npc-libertacao";
 export const MODULE_TITLE = "NPCs de Candeh'ssa";
 export const SOCKET = `module.${MODULE_ID}`;
@@ -10,7 +7,6 @@ export const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, c => 
   { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
 ));
 
-/** Initials and a stable colour for a portrait without image. */
 export function initials(name) {
   const parts = String(name ?? "?").replace(/[^\p{L}\s&]/gu, "").split(/[\s&]+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? "")).toUpperCase();

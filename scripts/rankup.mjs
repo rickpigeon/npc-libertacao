@@ -1,18 +1,3 @@
-/**
- * NPC Libertação: the rank-up screen ("Laço de tinta").
- *
- * When the GM raises a character's Affinity Points with a resident (or the Última Demanda completes
- * Íntimo), every screen allowed to see it plays a short ink animation: a crimson brush stroke and
- * ink splashes, the resident's portrait card, the new PA stamped big, the seven ink pips and, when
- * the friendship level goes up, the new benefit. Click (or Esc) skips it.
- *
- * GM side: quick "+" clicks are gathered for a moment and go out as one rank-up from the first value
- * to the last, on `module.npc-libertacao`:
- *   { type: "rankup", npc, player, before: { pa, ud }, after: { pa, ud }, seed, from }
- * Each client decides with its own data and settings whether to show it (world "animacao" and
- * "verTodos", hidden residents; client "animacaoTela"). Names, pictures and benefit texts are read
- * locally, so a player only sees a benefit text the GM already revealed.
- */
 import { MODULE_ID, MODULE_TITLE, SOCKET, colorFor, escapeHTML, initials } from "./constants.mjs";
 import { PA_MAX, TIERS } from "./data.mjs";
 import { affinityOf, getAffinity, getNpcs, getPlayers, setting, tierOf } from "./store.mjs";
@@ -22,22 +7,13 @@ const TIER_ORDER = ["", "cordial", "leal", "intimo"];
 const tierRank = a => TIER_ORDER.indexOf(tierOf(a.pa, a.ud));
 const state = a => ({ pa: Math.max(0, Math.min(PA_MAX, Math.round(Number(a?.pa) || 0))), ud: a?.ud === true });
 
-/** Did the affinity go up (more PA, or a higher level)? */
 export function rose(before, after) {
   return after.pa > before.pa || tierRank(after) > tierRank(before);
 }
 
-/* ---------------------------------------------------------------------------------------------- */
-/*  GM: gather the clicks, then send                                                               */
-/* ---------------------------------------------------------------------------------------------- */
-
 const GATHER_MS = 650;
 const pending = new Map();
 
-/**
- * GM: call after an affinity change, with the values from before it. Several changes on the same
- * resident and character within a moment become one rank-up (from the first "before" to the last value).
- */
 export function noteAffinityChange(npcId, playerId, before) {
   if ( !game.user.isGM || !npcId || !playerId ) return;
   const key = `${npcId}|${playerId}`;
@@ -55,7 +31,6 @@ export function noteAffinityChange(npcId, playerId, before) {
   pending.set(key, entry);
 }
 
-/** GM: play a rank-up on every screen allowed to see it (local: only on this screen). */
 export function sendRankUp({ npcId, playerId, before, after }, { local = false } = {}) {
   if ( !game.user.isGM ) throw new Error("Só o mestre mostra a animação de afinidade.");
   const data = {
@@ -71,7 +46,6 @@ export function sendRankUp({ npcId, playerId, before, after }, { local = false }
   receiveRankUp(data, { force: local });
 }
 
-/** GM: play the current affinity again, as if it had just gone up by one PA. */
 export function replayRankUp(npcId, playerId, { local = false } = {}) {
   const after = state(affinityOf(getAffinity(), npcId, playerId));
   if ( after.pa < 1 ) {
@@ -81,14 +55,9 @@ export function replayRankUp(npcId, playerId, { local = false } = {}) {
   sendRankUp({ npcId, playerId, before: { pa: after.pa - 1, ud: after.ud }, after }, { local });
 }
 
-/* ---------------------------------------------------------------------------------------------- */
-/*  Every client: decide, queue, play                                                              */
-/* ---------------------------------------------------------------------------------------------- */
-
 const queue = [];
 let current = null;
 
-/** Should this screen show the rank-up? */
 function allowed(item) {
   if ( setting("animacaoTela", "som") === "off" ) return false;
   const mode = setting("animacao", "todos");
@@ -102,7 +71,6 @@ function allowed(item) {
   return true;
 }
 
-/** A rank-up arrived (socket or this client). force: skip the screen settings (GM preview). */
 export function receiveRankUp(data, { force = false } = {}) {
   if ( typeof data?.npc !== "string" || typeof data?.player !== "string" ) return;
   const item = {
@@ -115,7 +83,6 @@ export function receiveRankUp(data, { force = false } = {}) {
   };
   if ( !rose(item.before, item.after) ) return;
   if ( !force && !allowed(item) ) return;
-  /* the same pair already waiting: one rank-up from its first value to the newest */
   const waiting = queue.find(q => q.npc === item.npc && q.player === item.player);
   if ( waiting ) {
     waiting.after = item.after;
@@ -139,7 +106,6 @@ function playNext() {
   }
 }
 
-/** Everything the screen shows, from this client's data (players only get revealed benefit texts). */
 export function viewOf(item) {
   const npc = getNpcs().find(n => n.id === item.npc);
   const player = getPlayers().find(p => p.id === item.player);
@@ -178,10 +144,6 @@ export function viewOf(item) {
   };
 }
 
-/* ---------------------------------------------------------------------------------------------- */
-/*  Ink: seeded brush strokes and splashes (plain SVG paths)                                       */
-/* ---------------------------------------------------------------------------------------------- */
-
 function random(seed) {
   let a = seed >>> 0;
   return () => {
@@ -195,7 +157,6 @@ function random(seed) {
 
 const f1 = n => Math.round(n * 10) / 10;
 
-/** A smooth closed outline through the points (quadratic curves through the midpoints). */
 function closedPath(pts) {
   const n = pts.length;
   const mid = (a, b) => `${f1((a[0] + b[0]) / 2)} ${f1((a[1] + b[1]) / 2)}`;
@@ -209,10 +170,6 @@ function closedPath(pts) {
 
 const dot = (x, y, s) => `M${f1(x - s)} ${f1(y)}a${f1(s)} ${f1(s)} 0 1 0 ${f1(s * 2)} 0a${f1(s)} ${f1(s)} 0 1 0 ${f1(-s * 2)} 0Z`;
 
-/**
- * One brush stroke from (x1, y1) to (x2, y2), w wide: a rounded, slightly arched body with ragged edges,
- * a dry-brush tail of bristle streaks and a few drops. Returns { body, streaks } path data.
- */
 function brush(r, x1, y1, x2, y2, w) {
   const dx = x2 - x1;
   const dy = y2 - y1;
@@ -241,7 +198,6 @@ function brush(r, x1, y1, x2, y2, w) {
     bot.push([cx - (nx * half * (1 + eb)), cy - (ny * half * (1 + eb))]);
   }
   let body = closedPath([...top, ...bot.reverse()]);
-  /* dry-brush bristles running past the tail */
   let streaks = "";
   for ( let k = 0; k < 12; k++ ) {
     const o = ((r() * 2) - 1) * 0.42 * w;
@@ -255,7 +211,6 @@ function brush(r, x1, y1, x2, y2, w) {
     body += `M${f1(ax + sx + (nx * th))} ${f1(ay + sy + (ny * th))}L${f1(bx + sx + (nx * th * 0.15))} ${f1(by + sy + (ny * th * 0.15))}`
       + `L${f1(bx + sx - (nx * th * 0.15))} ${f1(by + sy - (ny * th * 0.15))}L${f1(ax + sx - (nx * th))} ${f1(ay + sy - (ny * th))}Z`;
   }
-  /* drops flicked off the edges */
   for ( let k = 0; k < 10; k++ ) {
     const t = 0.15 + (r() * 0.85);
     const side = r() < 0.5 ? 1 : -1;
@@ -263,7 +218,6 @@ function brush(r, x1, y1, x2, y2, w) {
     const [cx, cy] = centre(t);
     body += dot(cx + (nx * off), cy + (ny * off), w * (0.008 + (r() * 0.03)));
   }
-  /* lighter streaks inside the body (texture of the bristles) */
   for ( let k = 0; k < 7; k++ ) {
     const o = ((r() * 2) - 1) * 0.3 * w;
     const t0 = 0.04 + (r() * 0.5);
@@ -277,7 +231,6 @@ function brush(r, x1, y1, x2, y2, w) {
   return { body, streaks };
 }
 
-/** An ink splash around (cx, cy): a lobed blob and the droplets thrown around it. */
 function splash(r, cx, cy, rad) {
   const n = 16 + Math.floor(r() * 9);
   const pts = [];
@@ -297,14 +250,8 @@ function splash(r, cx, cy, rad) {
   return d;
 }
 
-/* ---------------------------------------------------------------------------------------------- */
-/*  The screen                                                                                     */
-/* ---------------------------------------------------------------------------------------------- */
-
-/** Stage: 1280 × 720, scaled to the window. The ink layer reaches 400/300 px past every edge. */
 const STAGE = { w: 1280, h: 720, bleedX: 400, bleedY: 300 };
 
-/** When each part comes in (ms), for this rank-up. */
 export function timeline(view) {
   const gained = Math.max(0, view.after.pa - view.before.pa);
   const t = {
@@ -323,14 +270,12 @@ export function timeline(view) {
 
 const ms = n => `${Math.round(n)}ms`;
 
-/** The HTML of the screen (exported for tests). */
 export function markup(view) {
   const r = random(view.seed);
   const t = timeline(view);
   const X = v => v + STAGE.bleedX;
   const Y = v => v + STAGE.bleedY;
 
-  /* ink layer, in stage coordinates moved by the bleed */
   const red = brush(r, X(-330), Y(690 + (r() * 40)), X(1610), Y(20 + (r() * 60)), 300 + (r() * 40));
   const black = brush(r, X(-120), Y(130 + (r() * 50)), X(1540), Y(760 + (r() * 40)), 92 + (r() * 30));
   const splashes = [
@@ -344,17 +289,14 @@ export function markup(view) {
   ].map(s => `<path class="nl-ru-splash is-${s.c}" style="--d:${ms(s.d)};transform-origin:${X(s.x)}px ${Y(s.y)}px" d="${splash(r, X(s.x), Y(s.y), s.rad)}"/>`).join("");
   const svg = (cls, d, inner) => `<svg class="nl-ru-ink ${cls}" style="--d:${ms(d)}" viewBox="0 0 ${STAGE.w + (2 * STAGE.bleedX)} ${STAGE.h + (2 * STAGE.bleedY)}" aria-hidden="true">${inner}</svg>`;
 
-  /* portrait card */
   const photo = view.img
     ? `<img src="${escapeHTML(view.img)}" alt="">`
     : `<span class="nl-ru-initials">${escapeHTML(view.initials)}</span>`;
   const nameSize = view.nome.length <= 9 ? 76 : view.nome.length <= 13 ? 64 : 52;
 
-  /* PA number: the old one is knocked away by the new one */
   const oldNum = view.after.pa !== view.before.pa
     ? `<b class="nl-ru-old" style="--d:${ms(t.oldNum)};--k:${ms(t.stamp)}">${view.before.pa}</b>` : "";
 
-  /* ink pips */
   const pips = Array.from({ length: PA_MAX }, (_, k) => {
     if ( k < view.before.pa ) return `<i class="is-on" style="--d:${ms(t.pipsOld + (k * 45))};--rot:${f1((r() * 50) - 25)}deg"></i>`;
     if ( k < view.after.pa ) {
@@ -364,22 +306,21 @@ export function markup(view) {
     return `<i style="--d:${ms(t.pipsOld + (k * 45))};--rot:${f1((r() * 50) - 25)}deg"></i>`;
   }).join("");
 
-  /* level: flips from the old to the new one when it goes up */
   const tier = view.tierUp
-    ? `<span class="nl-ru-tier is-up" style="--d:${ms(t.meta)};--f:${ms(t.tier)}"><b class="nl-ru-tier-old">${escapeHTML(view.tierBefore || "—")}</b><b class="nl-ru-tier-new">${escapeHTML(view.tierAfter)}</b></span>`
-    : `<span class="nl-ru-tier" style="--d:${ms(t.meta)}"><b>${escapeHTML(view.tierAfter || "—")}</b></span>`;
+    ? `<span class="nl-ru-tier is-up" style="--d:${ms(t.meta)};--f:${ms(t.tier)}"><b class="nl-ru-tier-old">${escapeHTML(view.tierBefore || "Nenhum")}</b><b class="nl-ru-tier-new">${escapeHTML(view.tierAfter)}</b></span>`
+    : `<span class="nl-ru-tier" style="--d:${ms(t.meta)}"><b>${escapeHTML(view.tierAfter || "Nenhum")}</b></span>`;
 
   let benefit = "";
   if ( view.benefit ) {
     const b = view.benefit;
     let body;
-    if ( b.text ) body = `<p>${escapeHTML(b.text)}</p>${b.secret ? `<p class="nl-ru-bn-secret"><i class="fa-solid fa-eye-slash"></i> Os jogadores ainda não veem este texto: revele o benefício na lista.</p>` : ""}`;
+    if ( b.text ) body = `<p>${escapeHTML(b.text)}</p>${b.secret ? `<p class="nl-ru-bn-secret"><i class="nl-ic nl-ic-eye-off"></i> Os jogadores ainda não veem este texto: revele o benefício na lista.</p>` : ""}`;
     else if ( b.empty ) body = `<p class="nl-ru-bn-unknown">Este morador não tem benefício ${escapeHTML(b.label)} anotado.</p>`;
-    else body = `<p class="nl-ru-bn-unknown"><i class="fa-solid fa-circle-question"></i> O mestre ainda vai revelar este benefício.</p>`;
+    else body = `<p class="nl-ru-bn-unknown"><i class="nl-ic nl-ic-circle-help"></i> O mestre ainda vai revelar este benefício.</p>`;
     benefit = `<div class="nl-ru-benefit">
       <div class="nl-ru-bn-tag" style="--d:${ms(t.benefit)}">Novo benefício!</div>
       <div class="nl-ru-bn-box" style="--d:${ms(t.benefit + 150)}">
-        <div class="nl-ru-bn-head"><i class="fa-solid fa-gift"></i> ${escapeHTML(b.label)} <small>${escapeHTML(b.range)}</small></div>
+        <div class="nl-ru-bn-head"><i class="nl-ic nl-ic-gift"></i> ${escapeHTML(b.label)} <small>${escapeHTML(b.range)}</small></div>
         ${body}
       </div>
     </div>`;
@@ -413,17 +354,13 @@ export function markup(view) {
         <span class="nl-ru-of" style="--d:${ms(t.stamp + 160)}">de ${PA_MAX}</span>
       </div>
       <div class="nl-ru-pips" title="${view.after.pa} de ${PA_MAX}">${pips}</div>
-      ${view.waitingUd ? `<div class="nl-ru-waiting" style="--d:${ms(t.tier)}"><i class="fa-solid fa-scroll"></i> Íntimo: falta a Última Demanda</div>` : ""}
+      ${view.waitingUd ? `<div class="nl-ru-waiting" style="--d:${ms(t.tier)}"><i class="nl-ic nl-ic-scroll"></i> Íntimo: falta a Última Demanda</div>` : ""}
 
       ${benefit}
     </div>
     <div class="nl-ru-hint" style="--d:${ms(t.hint)}">clique para continuar</div>
   </div>`;
 }
-
-/* ---------------------------------------------------------------------------------------------- */
-/*  Sound: brush whoosh, slam, stamp and a little rising chime (synthesized, no files)             */
-/* ---------------------------------------------------------------------------------------------- */
 
 let ownContext = null;
 
@@ -436,7 +373,6 @@ function interfaceVolume() {
   }
 }
 
-/** Foundry's interface context (already unlocked by the first click, follows the interface volume). */
 function audioOut() {
   const foundryCtx = game.audio?.interface;
   if ( foundryCtx && !game.audio.locked ) {
@@ -495,23 +431,18 @@ function inkSound(view, t) {
   out.gain.value = o.vol;
   out.connect(o.dest);
   const at = v => ctx.currentTime + 0.03 + (v / 1000);
-  /* brush across the screen */
   noise(ctx, out, { t: at(t.red - 20), d: 0.42, from: 280, to: 2600, g: 0.22 });
   noise(ctx, out, { t: at(t.black), d: 0.3, from: 500, to: 3400, g: 0.12 });
-  /* the card slams down with a splash */
   tone(ctx, out, { f: 130, f2: 48, t: at(t.card + 200), d: 0.26, type: "sine", g: 0.38 });
   noise(ctx, out, { t: at(t.card + 200), d: 0.2, from: 2400, to: 700, g: 0.1, type: "highpass", q: 0.5 });
-  /* the number is stamped */
   tone(ctx, out, { f: 110, f2: 42, t: at(t.stamp + 150), d: 0.3, type: "sine", g: 0.42 });
   noise(ctx, out, { t: at(t.stamp + 150), d: 0.16, from: 3000, to: 900, g: 0.12, type: "highpass", q: 0.5 });
   for ( const n of [67, 74] ) tone(ctx, out, { f: hz(n), t: at(t.stamp + 150), d: 0.32, type: "square", g: 0.045 });
-  /* a pluck for each new pip, going up */
   const gained = Math.max(1, view.after.pa - view.before.pa);
   for ( let i = 0; i < gained; i++ ) {
     const n = 72 + [0, 2, 4, 7, 9, 12, 14][Math.min(6, view.before.pa + i)];
     tone(ctx, out, { f: hz(n), t: at(t.pipsNew + (i * t.pipStep) + 40), d: 0.2, type: "triangle", g: 0.12 });
   }
-  /* a new level: a short rising chime */
   if ( view.tierUp ) {
     [72, 76, 79, 84, 88].forEach((n, i) => {
       tone(ctx, out, { f: hz(n), t: at(t.tier + (i * 70)), d: 0.4 - (i * 0.03), type: "triangle", g: 0.09 });
@@ -520,16 +451,11 @@ function inkSound(view, t) {
   }
 }
 
-/* ---------------------------------------------------------------------------------------------- */
-/*  Show and close                                                                                 */
-/* ---------------------------------------------------------------------------------------------- */
-
 function fitScale() {
   const s = Math.min(window.innerWidth / STAGE.w, window.innerHeight / STAGE.h);
   return Math.max(0.35, Math.min(1.6, s));
 }
 
-/** Draw one rank-up on this screen. Returns { close }. */
 export function play(view, { sound = true } = {}) {
   const t = timeline(view);
   const root = document.createElement("div");
@@ -560,6 +486,10 @@ export function play(view, { sound = true } = {}) {
       if ( current === handle ) current = null;
       setTimeout(playNext, 120);
     };
+    if ( globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ) {
+      done();
+      return;
+    }
     const anim = root.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: "ease-in", fill: "forwards" });
     root.querySelector(".nl-ru-shake")?.animate?.(
       [{ transform: "none" }, { transform: "translateX(90px) skewX(-8deg)" }],
@@ -586,13 +516,11 @@ export function play(view, { sound = true } = {}) {
   return handle;
 }
 
-/** Close the rank-up on screen (and, with all, forget the ones waiting). */
 export function closeRankUp({ all = false } = {}) {
   if ( all ) queue.length = 0;
   current?.close();
 }
 
-/** Load the display font before the first rank-up, so the text never pops in late. */
 export function preloadFont() {
   document.fonts?.load?.("40px \"NL Bangers\"").catch(() => null);
 }

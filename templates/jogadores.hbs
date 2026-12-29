@@ -4,12 +4,12 @@
   <ul class="nl-player-rows">
     {{#each rows}}
     <li>
-      <input type="text" name="name{{i}}" value="{{name}}" placeholder="Nome do personagem" maxlength="80">
-      <select name="user{{i}}" title="Usuário do jogador">
-        <option value="">— sem usuário —</option>
+      <input type="text" name="name{{i}}" value="{{name}}" placeholder="Nome do personagem" aria-label="Nome do personagem" maxlength="80">
+      <select name="user{{i}}" title="Usuário do jogador" aria-label="Usuário do jogador">
+        <option value="">Sem usuário</option>
         {{#each users}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
       </select>
-      <button type="button" class="nl-mini" data-action="removeRow" data-index="{{i}}" title="Tirar"><i class="fa-solid fa-xmark"></i></button>
+      <button type="button" class="nl-mini" data-action="removeRow" data-index="{{i}}" title="Tirar" aria-label="Tirar"><i class="nl-ic nl-ic-x"></i></button>
     </li>
     {{/each}}
   </ul>
@@ -17,11 +17,11 @@
   <p class="nl-unknown">Ninguém ainda.</p>
   {{/if}}
   <div class="nl-row">
-    <button type="button" class="nl-btn" data-action="add"><i class="fa-solid fa-plus"></i> Adicionar</button>
-    <button type="button" class="nl-btn" data-action="importUsers" title="Os personagens atribuídos aos usuários jogadores"><i class="fa-solid fa-file-import"></i> Importar personagens dos jogadores</button>
+    <button type="button" class="nl-btn" data-action="add"><i class="nl-ic nl-ic-plus"></i> Adicionar</button>
+    <button type="button" class="nl-btn" data-action="importUsers" title="Os personagens atribuídos aos usuários jogadores"><i class="nl-ic nl-ic-file-input"></i> Importar personagens dos jogadores</button>
   </div>
   <footer class="nl-footer">
     <span class="nl-spacer"></span>
-    <button type="submit" class="nl-btn nl-btn-primary"><i class="fa-solid fa-floppy-disk"></i> Salvar</button>
+    <button type="submit" class="nl-btn nl-btn-primary"><i class="nl-ic nl-ic-save"></i> Salvar</button>
   </footer>
 </div>

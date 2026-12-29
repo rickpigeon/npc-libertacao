@@ -1,11 +1,3 @@
-/**
- * NPC Libertação: the residents of Candeh'ssa ("NPCs de Interesse", pp. 35-45) plus Hennd Kalamar
- * (pp. 22-23) and the Katharmeks (p. 126), from "Jornada Heroica: A Libertação de Valkaria" (Jambô, 2025).
- * Descriptions and benefits are short paraphrases with the printed page; the book has the full text.
- * `notas` are GM-only secrets from the book. `oculto` = hidden from players at the start.
- */
-
-/** Affinity tiers (p. 35). Íntimo needs 7 PA and the Última Demanda done. */
 export const TIERS = {
   cordial: { label: "Cordial", range: "1 a 3 PA" },
   leal: { label: "Leal", range: "4 a 6 PA" },
@@ -14,7 +6,6 @@ export const TIERS = {
 
 export const PA_MAX = 7;
 
-/** Places of Candeh'ssa (pp. 28-33). */
 export const LOCAIS = ["Antiquário", "Arena", "Biblioteca", "Bosque", "Casa de Banho", "Churrascaria", "Estalagem", "Guilda", "Laboratório", "Mercado", "Oficina", "Pesqueiro", "Taverna", "Templo", "Qualquer lugar", "Com o grupo"];
 
 export const BOOK_NPCS = [
